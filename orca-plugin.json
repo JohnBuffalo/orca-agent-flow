@@ -4,7 +4,7 @@
   "execution": "trusted-worker",
   "id": "agent-flow",
   "name": "Agent Flow",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "在右侧边栏绘制当前 workspace 的 agent 会话树：支持 OpenCode、Claude Code、Pi 和 Orca orchestration dispatch，显示任务名、状态、token 和调用曲线。只读。",
   "author": {
     "name": "AIWorkshop"

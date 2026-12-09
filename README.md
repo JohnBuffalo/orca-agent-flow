@@ -69,18 +69,18 @@
 
 ## 开发
 
-在仓库根目录：
+本仓库就是插件的源码仓库，`orca-plugin.json` 在仓库根目录。
 
 ```sh
-orca plugin validate plugins/agent-flow
-node --test plugins/agent-flow/test/*.test.mjs
-orca plugin dev load plugins/agent-flow
+orca plugin validate .
+node --test test/*.test.mjs
+orca plugin dev load .
 ```
 
 首次加载是 `trusted-worker`，需要审批。Orca 会打印类似：
 
 ```sh
-orca plugin dev load plugins/agent-flow --approve <fingerprint>
+orca plugin dev load . --approve <fingerprint>
 ```
 
 然后在 Orca 右侧边栏打开 **Agent Flow**。顶部下拉框可以切换 OpenCode / Claude Code / Pi / Orca orchestration 的会话；切换 Orca terminal 时面板会自动跟随。
@@ -88,7 +88,7 @@ orca plugin dev load plugins/agent-flow --approve <fingerprint>
 热重载与日志：
 
 ```sh
-orca plugin dev watch plugins/agent-flow
+orca plugin dev watch .
 orca plugin logs local.agent-flow
 ```
 
@@ -101,46 +101,14 @@ orca plugin shot local.agent-flow --panel flow
 卸载开发插件：
 
 ```sh
-orca plugin dev unload plugins/agent-flow
+orca plugin dev unload .
 ```
 
 ## 发布
 
-Orca 的插件目录要求 **`orca-plugin.json` 在公开 GitHub 仓库的根目录**。所以不要直接拿 AIWorkshop 这个 monorepo 去提交社区目录，而是把 `plugins/agent-flow/` 发布成独立仓库：
+发布本仓库的 `main` 分支即可。Orca 的插件目录要求 **`orca-plugin.json` 在公开 GitHub 仓库的根目录**，并会用最新的 `vX.Y.Z` tag 固定到具体 commit 和文件哈希。
 
-```text
-JohnBuffalo/orca-agent-flow
-```
-
-### 1. 准备独立仓库
-
-在仓库根目录执行：
-
-```sh
-mkdir -p ../orca-agent-flow
-git archive --format=tar HEAD:plugins/agent-flow | tar -x -C ../orca-agent-flow
-```
-
-或者手动复制 `plugins/agent-flow/` 的已提交内容（不要带 `.orca/`）。
-
-```sh
-cd ../orca-agent-flow
-git init
-git branch -M main
-git add .
-git commit -m "feat: Agent Flow 0.3.0"
-```
-
-### 2. 创建 GitHub 仓库并推送
-
-在 GitHub 新建 public 仓库 `JohnBuffalo/orca-agent-flow`，然后：
-
-```sh
-git remote add origin git@github.com:JohnBuffalo/orca-agent-flow.git
-git push -u origin main
-```
-
-### 3. 本地验证
+### 1. 本地验证
 
 ```sh
 orca plugin validate .
@@ -148,16 +116,17 @@ orca plugin inspect .
 orca plugin release-entry .
 ```
 
-### 4. 打版本 tag
+### 2. 推送并打 tag
 
 ```sh
+git push origin main
 git tag v0.3.0
 git push origin v0.3.0
 ```
 
-Orca 安装时会选最新的 `vX.Y.Z` tag，并固定到具体 commit 和文件哈希。
+如果版本已经发布过，先更新 `orca-plugin.json` 的 `version`，再打新的 tag。
 
-### 5. 加入社区目录
+### 3. 加入社区目录
 
 给仓库加 GitHub topic：
 
@@ -175,7 +144,7 @@ https://onorca.dev/plugins/JohnBuffalo/orca-agent-flow
 
 通常一小时内出现在 Orca 的社区插件目录里。社区目录是自动收录，不是人工审核。
 
-### 6. 用户安装
+### 4. 用户安装
 
 目录收录后：
 
@@ -195,12 +164,12 @@ orca plugin install JohnBuffalo/orca-agent-flow@v0.3.0
 orca plugin install JohnBuffalo/orca-agent-flow --approve ap1-...
 ```
 
-### 本地 / 内网安装
+### 本地安装
 
 不发布也可以直接安装本机目录：
 
 ```sh
-orca plugin install plugins/agent-flow
+orca plugin install .
 ```
 
 ### 发布到官方目录
