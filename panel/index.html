@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Agent Flow</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="title-block">
+        <div class="eyebrow">Agent Flow</div>
+        <div class="workspace" id="workspace">正在读取 workspace…</div>
+      </div>
+      <div class="actions">
+        <select class="root-select" id="rootSelect" title="选择会话" hidden></select>
+        <button class="icon-button" id="refresh" type="button" title="刷新">↻</button>
+      </div>
+    </header>
+
+    <section class="stats" id="stats" hidden>
+      <div class="stat">
+        <div class="stat-label">Agents</div>
+        <div class="stat-value" id="statAgents">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Running</div>
+        <div class="stat-value" id="statRunning">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Tokens</div>
+        <div class="stat-value" id="statTokens">0</div>
+      </div>
+    </section>
+
+    <div class="banner" id="banner" hidden></div>
+
+    <main class="content" id="content">
+      <div class="empty" id="empty">
+        <div class="empty-icon">◎</div>
+        <h2 id="emptyTitle">正在连接 Orca…</h2>
+        <p id="emptyText">Agent Flow 会读取当前 workspace 的 OpenCode、Claude Code 和 Pi 会话树。</p>
+      </div>
+      <div class="graph" id="graph" hidden></div>
+    </main>
+
+    <footer class="footer">
+      <span id="source">Agent Flow · read-only</span>
+      <span id="updated"></span>
+    </footer>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

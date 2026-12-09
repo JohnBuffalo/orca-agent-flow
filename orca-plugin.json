@@ -1,0 +1,134 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "agent-flow",
+  "name": "Agent Flow",
+  "version": "0.3.0",
+  "description": "在右侧边栏绘制当前 workspace 的 agent 会话树：支持 OpenCode、Claude Code、Pi 和 Orca orchestration dispatch，显示任务名、状态、token 和调用曲线。只读。",
+  "author": {
+    "name": "AIWorkshop"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/JohnBuffalo/orca-agent-flow",
+  "engines": {
+    "orca": ">=1.4.247"
+  },
+  "pluginApi": 1,
+  "main": "src/worker.mjs",
+  "contributes": {
+    "panels": [
+      {
+        "id": "flow",
+        "title": "Agent Flow",
+        "icon": "activity",
+        "entry": "panel/index.html",
+        "ui": "html"
+      }
+    ],
+    "commands": [
+      {
+        "id": "toggleSidebar",
+        "title": "Agent Flow: Show or hide the right sidebar",
+        "action": "sidebar.right.toggle"
+      }
+    ],
+    "events": [
+      {
+        "on": "agent.status.changed"
+      },
+      {
+        "on": "workspace.changed"
+      }
+    ],
+    "settings": [
+      {
+        "key": "showOpenCode",
+        "title": "Show OpenCode sessions",
+        "description": "在会话列表中显示本机 OpenCode 会话。",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "showClaude",
+        "title": "Show Claude Code sessions",
+        "description": "在会话列表中显示本机 Claude Code 会话及其 subagents。",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "showPi",
+        "title": "Show Pi sessions",
+        "description": "在会话列表中显示本机 Pi 会话及其 subagent 子会话。",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "showOrchestration",
+        "title": "Show orchestration dispatches",
+        "description": "在会话列表中显示 Orca orchestration Run 的 Task / worker dispatch 调用树。",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "onlyOpenSessions",
+        "title": "Show only open sessions",
+        "description": "只列出 Orca 当前打开的 agent 会话；关闭的 Claude / OpenCode / Pi 会话会从列表中移除。关闭后可以查看全部历史会话。",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "opencodeDb",
+        "title": "OpenCode database",
+        "description": "留空自动查找 ~/.local/share/opencode/opencode.db。可以填写绝对路径或 ~ 开头的路径。",
+        "type": "string",
+        "default": "",
+        "placeholder": "~/.local/share/opencode/opencode.db"
+      },
+      {
+        "key": "claudeDir",
+        "title": "Claude Code directory",
+        "description": "留空自动查找 ~/.claude。可以填写绝对路径或 ~ 开头的路径。",
+        "type": "string",
+        "default": "",
+        "placeholder": "~/.claude"
+      },
+      {
+        "key": "piDir",
+        "title": "Pi agent directory",
+        "description": "留空自动查找 ~/.pi/agent。可以填写绝对路径或 ~ 开头的路径。",
+        "type": "string",
+        "default": "",
+        "placeholder": "~/.pi/agent"
+      },
+      {
+        "key": "orchestrationDb",
+        "title": "Orca orchestration database",
+        "description": "留空自动查找 Orca 数据目录下的 orchestration.db。可以填写绝对路径或 ~ 开头的路径。",
+        "type": "string",
+        "default": "",
+        "placeholder": "~/AppData/Roaming/orca/orchestration.db"
+      },
+      {
+        "key": "refreshSeconds",
+        "title": "Refresh interval",
+        "description": "面板打开时轮询本地会话文件的间隔（秒）。",
+        "type": "integer",
+        "default": 2,
+        "minimum": 1,
+        "maximum": 10
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "settings:own"
+    }
+  ]
+}
