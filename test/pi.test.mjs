@@ -57,7 +57,7 @@ function makePiFixture() {
     { type: 'message', id: 'a2', parentId: 'u2', timestamp: '2026-01-01T00:01:04.000Z', message: { role: 'assistant', content: [{ type: 'text', text: 'Reviewed' }], provider: 'deepseek', model: 'deepseek-v4-pro', usage: usage(50, 10, 0.005), stopReason: 'stop', durationMs: 800, timestamp: 4 } }
   ])
 
-  return { home, agentDir, cwd, rootId, childId }
+  return { home, agentDir, cwd, rootId, childId, rootFile, childFile }
 }
 
 test('discoverPi finds the workspace root session and its title', async () => {
@@ -112,6 +112,66 @@ test('loadPi builds a child graph with tokens and subagent ownership', async () 
         [fixture.rootId, 2000, 1],
         [fixture.childId, 1000, 1]
       ]
+    )
+  } finally {
+    fs.rmSync(fixture.home, { recursive: true, force: true })
+  }
+})
+
+test('loadPi only keeps subagents spawned in the latest turn by default', async () => {
+  const fixture = makePiFixture()
+  try {
+    fs.appendFileSync(
+      fixture.rootFile,
+      JSON.stringify({
+        type: 'message',
+        id: 'u3',
+        parentId: 'a1',
+        timestamp: '2026-01-01T02:00:00.000Z',
+        message: { role: 'user', content: 'Second round', timestamp: 10 }
+      }) + '\n'
+    )
+    const childId2 = 'child-2'
+    const childFile2 = path.join(
+      fixture.agentDir,
+      'subagents',
+      Buffer.from(fixture.cwd, 'utf8').toString('base64url'),
+      `2026-01-01T02-01-00-000Z_${childId2}.jsonl`
+    )
+    writeJsonl(childFile2, [
+      { type: 'session', version: 3, id: childId2, timestamp: '2026-01-01T02:01:00.000Z', cwd: fixture.cwd },
+      { type: 'custom', id: 'c2', parentId: null, timestamp: '2026-01-01T02:01:01.000Z', customType: 'subagent-owner', data: { parentSessionId: fixture.rootId } },
+      { type: 'session_info', id: 's3', parentId: 'c2', timestamp: '2026-01-01T02:01:02.000Z', name: 'second reviewer' },
+      { type: 'message', id: 'u4', parentId: 's3', timestamp: '2026-01-01T02:01:03.000Z', message: { role: 'user', content: 'Review again', timestamp: 11 } },
+      { type: 'message', id: 'a4', parentId: 'u4', timestamp: '2026-01-01T02:01:04.000Z', message: { role: 'assistant', content: [{ type: 'text', text: 'Reviewed again' }], provider: 'deepseek', model: 'deepseek-v4-pro', usage: usage(10, 5, 0.001), stopReason: 'stop', timestamp: 12 } }
+    ])
+
+    const discovered = await discoverPi({
+      piDir: fixture.agentDir,
+      workspacePath: fixture.cwd,
+      orcaAgents: []
+    })
+    const latest = await loadPi({
+      piDir: fixture.agentDir,
+      workspacePath: fixture.cwd,
+      root: discovered.roots[0],
+      now: Date.parse('2026-01-01T02:02:00.000Z')
+    })
+    assert.deepEqual(
+      latest.graph.nodes.map((node) => node.id),
+      [fixture.rootId, childId2]
+    )
+
+    const all = await loadPi({
+      piDir: fixture.agentDir,
+      workspacePath: fixture.cwd,
+      root: discovered.roots[0],
+      showAllAgents: true,
+      now: Date.parse('2026-01-01T02:02:00.000Z')
+    })
+    assert.deepEqual(
+      all.graph.nodes.map((node) => node.id),
+      [fixture.rootId, fixture.childId, childId2]
     )
   } finally {
     fs.rmSync(fixture.home, { recursive: true, force: true })

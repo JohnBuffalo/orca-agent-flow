@@ -3,6 +3,8 @@ import test from 'node:test'
 import {
   buildGraph,
   cleanTaskTitle,
+  keepLatestTurnRows,
+  latestTurnStart,
   normalizePath,
   statusOf,
   tokenSummary
@@ -84,6 +86,41 @@ test('buildGraph reports last-turn and total execution time from the adapter', (
     rows: [{ ...base, id: 'unknown', parent_id: null, title: 'Unknown' }]
   })
   assert.equal(unknown.nodes[0].lastTurnMs, 0)
+})
+
+test('latestTurnStart returns the newest closed turn start', () => {
+  assert.equal(latestTurnStart([{ start: 10, end: 20 }, { start: 30, end: 40 }]), 30)
+  assert.equal(latestTurnStart([{ start: 10, end: 20 }, { start: 0, end: 0 }]), 10)
+  assert.equal(latestTurnStart([]), 0)
+  assert.equal(latestTurnStart(null), 0)
+})
+
+test('keepLatestTurnRows keeps the root and only agents created in the latest turn', () => {
+  const rows = [
+    { id: 'root', parent_id: null, time_created: 1 },
+    { id: 'old', parent_id: 'root', time_created: 990000 },
+    { id: 'old-grand', parent_id: 'old', time_created: 990001 },
+    { id: 'new', parent_id: 'root', time_created: 1000001 },
+    { id: 'new-grand', parent_id: 'new', time_created: 1000002 },
+    { id: 'no-time', parent_id: 'root', time_created: 0 }
+  ]
+  assert.deepEqual(
+    keepLatestTurnRows({ rows, rootId: 'root', since: 1000000 }).map((row) => row.id),
+    ['root', 'new', 'new-grand', 'no-time']
+  )
+  assert.equal(keepLatestTurnRows({ rows, rootId: 'root', since: 0 }).length, rows.length)
+})
+
+test('keepLatestTurnRows can scope a list without the root row', () => {
+  const rows = [
+    { id: 'old', parent_id: 'root', time_created: 990000 },
+    { id: 'new', parent_id: 'root', time_created: 1000001 },
+    { id: 'new-grand', parent_id: 'new', time_created: 1000002 }
+  ]
+  assert.deepEqual(
+    keepLatestTurnRows({ rows, since: 1000000 }).map((row) => row.id),
+    ['new', 'new-grand']
+  )
 })
 
 test('buildGraph builds a parented tree with task titles and tokens', () => {

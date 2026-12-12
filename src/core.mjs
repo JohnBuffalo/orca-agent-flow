@@ -90,6 +90,53 @@ export function matchOrcaAgent({
   return bestScore >= 120 ? best : null
 }
 
+export function latestTurnStart(turns) {
+  const list = Array.isArray(turns) ? turns : []
+  for (let index = list.length - 1; index >= 0; index -= 1) {
+    const start = toNumber(list[index]?.start)
+    if (start > 0) return start
+  }
+  return 0
+}
+
+// Keep the root row plus only the descendants that were created during the
+// latest conversation turn. Rows without a timestamp are kept when their parent
+// is kept, so an adapter that cannot read a creation time degrades to "show it"
+// instead of hiding a live agent. A small grace window absorbs clock/precision
+// differences between "user message sent" and "child session row created".
+export function keepLatestTurnRows({ rows = [], rootId = null, since = 0, graceMs = 250 }) {
+  const list = Array.isArray(rows) ? rows.filter((row) => row && typeof row.id === 'string') : []
+  const start = toNumber(since)
+  if (!start || list.length === 0) return list
+  const cutoff = start - Math.max(0, toNumber(graceMs))
+  const byId = new Map(list.map((row) => [row.id, row]))
+  const explicitRoot = rootId ? byId.get(rootId) : null
+  // A row without a parent is a real root. When the adapter gives us only the
+  // children (Pi), there is no root row here: apply the cutoff to every row.
+  const rootIds = new Set(
+    list.filter((row) => !row.parent_id).map((row) => row.id)
+  )
+  if (explicitRoot) rootIds.add(explicitRoot.id)
+
+  const roots = explicitRoot
+    ? [explicitRoot]
+    : list.filter((row) => !row.parent_id || !byId.has(row.parent_id))
+  const keep = new Set()
+  const candidates = [...roots]
+  for (let index = 0; index < candidates.length; index += 1) {
+    const parent = candidates[index]
+    if (keep.has(parent.id)) continue
+    const created = toNumber(parent.time_created)
+    if (!rootIds.has(parent.id) && created && created < cutoff) continue
+    keep.add(parent.id)
+    for (const row of list) {
+      if (row.parent_id === parent.id) candidates.push(row)
+    }
+  }
+
+  return list.filter((row) => keep.has(row.id))
+}
+
 export function summarizeTurns(turns, { active = false, now = Date.now() } = {}) {
   const list = Array.isArray(turns) ? turns : []
   if (list.length === 0) {

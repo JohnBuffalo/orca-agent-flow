@@ -6,7 +6,7 @@ import test from 'node:test'
 import { DatabaseSync } from 'node:sqlite'
 import { readOpenCodeSnapshot } from '../src/opencode.mjs'
 
-function createFixture() {
+function createFixture({ secondTurn = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-flow-'))
   const dbPath = path.join(dir, 'opencode.db')
   const db = new DatabaseSync(dbPath)
@@ -104,6 +104,36 @@ function createFixture() {
   insertMessage.run('m3', 'child', 'assistant', 1, 2, 8, JSON.stringify({ time: { created: 2, completed: 8 } }))
   insertMessage.run('u3', 'grand', 'user', 0, 1, 1, JSON.stringify({ time: { created: 1 } }))
   insertMessage.run('m4', 'grand', 'assistant', 1, 3, 9, JSON.stringify({ time: { created: 3, completed: 9 } }))
+  if (secondTurn) {
+    insert.run(
+      'fresh',
+      'root',
+      'Fresh child',
+      'D:/AIWorkshop',
+      'explore',
+      '{}',
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1000000001000,
+      1000000001100,
+      0,
+      0,
+      null
+    )
+    insertMessage.run(
+      'u9',
+      'root',
+      'user',
+      3,
+      1000000000000,
+      1000000000000,
+      JSON.stringify({ time: { created: 1000000000000 } })
+    )
+  }
   db.close()
   return { dir, dbPath }
 }
@@ -142,6 +172,39 @@ test('readOpenCodeSnapshot reads roots, descendants, task titles, states and tok
     )
   } finally {
     fs.rmSync(fixture.dir, { recursive: true, force: true })
+  }
+})
+
+test('readOpenCodeSnapshot only keeps the latest turn by default', async () => {
+  const latestFixture = createFixture({ secondTurn: true })
+  try {
+    const latest = await readOpenCodeSnapshot({
+      dbPath: latestFixture.dbPath,
+      workspacePath: 'D:\\AIWorkshop',
+      now: 1000000002000
+    })
+    assert.deepEqual(
+      latest.graph.nodes.map((node) => node.id),
+      ['root', 'fresh']
+    )
+  } finally {
+    fs.rmSync(latestFixture.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  }
+
+  const allFixture = createFixture({ secondTurn: true })
+  try {
+    const all = await readOpenCodeSnapshot({
+      dbPath: allFixture.dbPath,
+      workspacePath: 'D:\\AIWorkshop',
+      showAllAgents: true,
+      now: 1000000002000
+    })
+    assert.deepEqual(
+      all.graph.nodes.map((node) => node.id),
+      ['root', 'child', 'grand', 'fresh']
+    )
+  } finally {
+    fs.rmSync(allFixture.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 

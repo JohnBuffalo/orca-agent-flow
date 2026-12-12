@@ -79,6 +79,7 @@ function createRuntime(orca) {
       showPi: boolSetting(raw.showPi, true),
       showOrchestration: boolSetting(raw.showOrchestration, true),
       onlyOpenSessions: boolSetting(raw.onlyOpenSessions, true),
+      showAllAgents: boolSetting(raw.showAllAgents, false),
       refreshSeconds: Number.isFinite(seconds)
         ? Math.min(MAX_REFRESH_SECONDS, Math.max(1, Math.round(seconds)))
         : DEFAULT_REFRESH_SECONDS
@@ -221,7 +222,7 @@ function createRuntime(orca) {
     const orchestrationDb = settings.orchestrationDb
       ? expandHome(settings.orchestrationDb)
       : defaultOrchestrationDb()
-    const base = { workspacePath: workspace.path, orcaAgents, maxNodes: MAX_NODES }
+    const base = { workspacePath: workspace.path, orcaAgents, maxNodes: MAX_NODES, showAllAgents: settings.showAllAgents }
     const sources = []
 
     if (settings.showOpenCode) {
@@ -424,6 +425,7 @@ function createRuntime(orca) {
             }
           : null,
         onlyOpenSessions: settings.onlyOpenSessions,
+        showAllAgents: settings.showAllAgents,
         refreshMs: settings.refreshSeconds * 1000,
         generatedAt: Date.now()
       }
@@ -471,6 +473,7 @@ function createRuntime(orca) {
         activeRootKey: null,
         activeAgent: null,
         onlyOpenSessions: settings.onlyOpenSessions,
+        showAllAgents: settings.showAllAgents,
         source: '',
         sourceLabel: '',
         graph: null,
@@ -530,6 +533,7 @@ function createRuntime(orca) {
         activeRootKey: null,
         activeAgent: null,
         onlyOpenSessions: true,
+        showAllAgents: false,
         source: '',
         sourceLabel: '',
         graph: null,

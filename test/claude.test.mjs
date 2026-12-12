@@ -94,7 +94,7 @@ function makeClaudeFixture() {
     assistant({ sessionId, agentId, text: '资料如下', usage: [50, 10], stopReason: 'end_turn' })
   ])
 
-  return { home, claudeDir: path.join(home, '.claude'), sessionId, agentId }
+  return { home, claudeDir: path.join(home, '.claude'), sessionId, agentId, mainFile, subDir }
 }
 
 test('discoverClaude finds the workspace session and reads the ai-title', async () => {
@@ -146,6 +146,91 @@ test('loadClaude builds a Task subagent edge with tokens and finished state', as
       [
         [`claude:${fixture.sessionId}`, 10000, 1],
         [`claude:${fixture.agentId}`, 7000, 1]
+      ]
+    )
+  } finally {
+    fs.rmSync(fixture.home, { recursive: true, force: true })
+  }
+})
+
+test('loadClaude only keeps subagents spawned in the latest turn by default', async () => {
+  const fixture = makeClaudeFixture()
+  try {
+    const agentId2 = 'fedcba0987654321'
+    fs.appendFileSync(
+      fixture.mainFile,
+      JSON.stringify({
+        type: 'user',
+        sessionId: fixture.sessionId,
+        cwd: 'D:\\Demo',
+        timestamp: '2026-01-01T01:00:00.000Z',
+        message: { role: 'user', content: 'Do more work' }
+      }) + '\n'
+    )
+    fs.writeFileSync(
+      path.join(fixture.subDir, `agent-${agentId2}.meta.json`),
+      JSON.stringify({ agentType: 'general', description: '第二轮', toolUseId: 'tool-2', finished: true })
+    )
+    writeJsonl(path.join(fixture.subDir, `agent-${agentId2}.jsonl`), [
+      {
+        type: 'user',
+        sessionId: fixture.sessionId,
+        agentId: agentId2,
+        cwd: 'D:\\Demo',
+        timestamp: '2026-01-01T01:01:00.000Z',
+        message: { role: 'user', content: '第二轮' }
+      },
+      {
+        type: 'assistant',
+        sessionId: fixture.sessionId,
+        agentId: agentId2,
+        cwd: 'D:\\Demo',
+        timestamp: '2026-01-01T01:02:00.000Z',
+        message: {
+          id: 'second-agent-done',
+          role: 'assistant',
+          model: 'deepseek-flash[1M]',
+          content: [{ type: 'text', text: '完成' }],
+          stop_reason: 'end_turn',
+          usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
+        }
+      }
+    ])
+    fs.utimesSync(
+      path.join(fixture.subDir, `agent-${agentId2}.jsonl`),
+      new Date('2026-01-01T01:01:00.000Z'),
+      new Date('2026-01-01T01:01:00.000Z')
+    )
+
+    const discovered = await discoverClaude({
+      claudeDir: fixture.claudeDir,
+      workspacePath: 'D:\\Demo',
+      orcaAgents: []
+    })
+    const latest = await loadClaude({
+      claudeDir: fixture.claudeDir,
+      workspacePath: 'D:\\Demo',
+      root: discovered.roots[0],
+      now: Date.parse('2026-01-01T01:02:00.000Z')
+    })
+    assert.deepEqual(
+      latest.graph.nodes.map((node) => node.id),
+      [`claude:${fixture.sessionId}`, `claude:${agentId2}`]
+    )
+
+    const all = await loadClaude({
+      claudeDir: fixture.claudeDir,
+      workspacePath: 'D:\\Demo',
+      root: discovered.roots[0],
+      showAllAgents: true,
+      now: Date.parse('2026-01-01T01:02:00.000Z')
+    })
+    assert.deepEqual(
+      all.graph.nodes.map((node) => node.id),
+      [
+        `claude:${fixture.sessionId}`,
+        `claude:${fixture.agentId}`,
+        `claude:${agentId2}`
       ]
     )
   } finally {

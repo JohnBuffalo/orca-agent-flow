@@ -11,6 +11,8 @@ import path from 'node:path'
 import {
   buildGraph,
   cleanTaskTitle,
+  keepLatestTurnRows,
+  latestTurnStart,
   mapOrcaState,
   matchOrcaAgent,
   normalizePath,
@@ -184,6 +186,7 @@ export function parseClaudeTranscript(file, ownerId = 'main') {
   const turns = []
   let turnStart = 0
   let turnEnd = 0
+  let lastTurnStart = 0
   const closeTurn = () => {
     if (!turnStart) return
     const end = Math.max(turnEnd, turnStart)
@@ -202,6 +205,7 @@ export function parseClaudeTranscript(file, ownerId = 'main') {
     if (humanTurn) {
       closeTurn()
       turnStart = Number.isFinite(ts) ? ts : 0
+      lastTurnStart = turnStart
       turnEnd = 0
     } else if (turnStart && Number.isFinite(ts) && entry.type === 'assistant') {
       turnEnd = Math.max(turnEnd, ts)
@@ -259,6 +263,7 @@ export function parseClaudeTranscript(file, ownerId = 'main') {
     tokens,
     cost,
     turns,
+    lastTurnStart,
     model,
     startedAt: startedAt || stat.mtimeMs,
     updatedAt: updatedAt || stat.mtimeMs,
@@ -431,6 +436,7 @@ export async function loadClaude({
   root,
   orcaAgents = [],
   maxNodes = 120,
+  showAllAgents = false,
   now = Date.now()
 }) {
   if (!root) {
@@ -536,7 +542,9 @@ export async function loadClaude({
     })
   }
 
-  const capped = [rows[0], ...rows.slice(1, maxNodes)].filter(Boolean)
+  const since = showAllAgents ? 0 : main.lastTurnStart || latestTurnStart(main.turns)
+  const scoped = keepLatestTurnRows({ rows, rootId, since })
+  const capped = [scoped[0], ...scoped.slice(1, maxNodes)].filter(Boolean)
   const graph = buildGraph({
     rootId,
     rows: capped,
@@ -549,6 +557,6 @@ export async function loadClaude({
   return {
     selectedRootId: rootId,
     graph,
-    warnings: rows.length > maxNodes ? [`节点超过 ${maxNodes} 个，已截断显示。`] : []
+    warnings: scoped.length > maxNodes ? [`节点超过 ${maxNodes} 个，已截断显示。`] : []
   }
 }

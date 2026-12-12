@@ -12,6 +12,8 @@ import path from 'node:path'
 import {
   buildGraph,
   cleanTaskTitle,
+  keepLatestTurnRows,
+  latestTurnStart,
   mapOrcaState,
   matchOrcaAgent,
   normalizePath,
@@ -161,10 +163,12 @@ export function parsePiSession(file, { full = false } = {}) {
     updatedAt: stat.mtimeMs,
     cost: 0,
     turns: [],
+    lastTurnStart: 0,
     ...zeroTokens()
   }
   let turnStart = 0
   let turnEnd = 0
+  let lastTurnStart = 0
   const closeTurn = () => {
     if (!turnStart) return
     const end = Math.max(turnEnd, turnStart)
@@ -227,6 +231,7 @@ export function parsePiSession(file, { full = false } = {}) {
         if (role === 'user') {
           closeTurn()
           turnStart = timestamp || entryTime || 0
+          lastTurnStart = turnStart
           turnEnd = 0
           const text = cleanPrompt(textOfContent(message.content))
           if (text && !parsed.firstUser) parsed.firstUser = text
@@ -247,6 +252,7 @@ export function parsePiSession(file, { full = false } = {}) {
   }
 
   closeTurn()
+  parsed.lastTurnStart = lastTurnStart
   if (parsed.updatedAt < parsed.startedAt) parsed.updatedAt = stat.mtimeMs
   return parsed
 }
@@ -445,6 +451,7 @@ export async function loadPi({
   root,
   orcaAgents = [],
   maxNodes = 120,
+  showAllAgents = false,
   now = Date.now()
 }) {
   if (!root) {
@@ -505,8 +512,14 @@ export async function loadPi({
     now,
     parentIds: new Set([rootId])
   })
+  const since = showAllAgents ? 0 : parsed.lastTurnStart || latestTurnStart(parsed.turns)
+  const scopedChildren = keepLatestTurnRows({
+    rows: children,
+    rootId: null,
+    since
+  })
   const maxChildren = Math.max(0, maxNodes - 1)
-  const kept = children.length > maxChildren ? children.slice(0, maxChildren) : children
+  const kept = scopedChildren.length > maxChildren ? scopedChildren.slice(0, maxChildren) : scopedChildren
   rows.push(...kept)
 
   const graph = buildGraph({
@@ -519,6 +532,6 @@ export async function loadPi({
     source: 'pi'
   })
   const warnings = []
-  if (children.length > kept.length) warnings.push(`节点超过 ${maxNodes} 个，已截断显示。`)
+  if (scopedChildren.length > kept.length) warnings.push(`节点超过 ${maxNodes} 个，已截断显示。`)
   return { selectedRootId: rootId, graph, warnings }
 }

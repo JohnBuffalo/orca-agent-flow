@@ -256,7 +256,9 @@
 
         renderGraph(graph);
         const sourceName = data.sourceLabel || graph.sourceLabel || sourceShort(data.source) || "Agent Flow";
-        $("source").textContent = `${sourceName} · ${nodes.length} agents · read-only`;
+        const scopeLabel =
+          data.showAllAgents === false && data.source !== "orchestration" ? " · 仅本轮" : "";
+        $("source").textContent = `${sourceName} · ${nodes.length} agents${scopeLabel} · read-only`;
         $("updated").textContent = data.generatedAt
           ? new Date(data.generatedAt).toLocaleTimeString()
           : "";

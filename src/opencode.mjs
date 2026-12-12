@@ -10,6 +10,8 @@ import path from 'node:path'
 import {
   buildGraph,
   cleanAgentTitle,
+  keepLatestTurnRows,
+  latestTurnStart,
   normalizePath,
   summarizeTurns,
   titleMatches,
@@ -143,6 +145,7 @@ function readTurnStats(db, tables, sessionIds, { now = Date.now(), busy = new Se
   for (const [sessionId, sessionRows] of grouped) {
     let turnStart = 0
     let turnEnd = 0
+    let lastTurnStart = 0
     const turns = []
     const close = () => {
       if (!turnStart) return
@@ -163,6 +166,7 @@ function readTurnStats(db, tables, sessionIds, { now = Date.now(), busy = new Se
       if (row.kind === 'user') {
         close()
         turnStart = toNumber(time.created) || toNumber(row.time_created)
+        lastTurnStart = turnStart
         turnEnd = 0
       } else if (row.kind === 'assistant' && turnStart) {
         const end =
@@ -174,10 +178,10 @@ function readTurnStats(db, tables, sessionIds, { now = Date.now(), busy = new Se
     }
     close()
 
-    result.set(
-      sessionId,
-      summarizeTurns(turns, { active: busy.has(sessionId), now })
-    )
+    result.set(sessionId, {
+      ...summarizeTurns(turns, { active: busy.has(sessionId), now }),
+      latestTurnStart: lastTurnStart || latestTurnStart(turns)
+    })
   }
   return result
 }
@@ -327,7 +331,15 @@ export async function discoverOpenCode({ dbPath, workspacePath, orcaAgents = [] 
   }
 }
 
-export async function loadOpenCode({ dbPath, workspacePath, root, orcaAgents = [], maxNodes = 120, now = Date.now() }) {
+export async function loadOpenCode({
+  dbPath,
+  workspacePath,
+  root,
+  orcaAgents = [],
+  maxNodes = 120,
+  showAllAgents = false,
+  now = Date.now()
+}) {
   if (!root) {
     return {
       selectedRootId: null,
@@ -351,9 +363,17 @@ export async function loadOpenCode({ dbPath, workspacePath, root, orcaAgents = [
     if (!table) throw new Error('OpenCode 数据库中找不到 session 表。')
 
     let rows = readTree(db, table, root.id)
+    const rootRow = rows.find((row) => row.id === root.id) ?? root
+    const rootBusy = isBusy(rootRow)
+    const rootTurns = readTurnStats(db, tables, [root.id], {
+      now,
+      busy: rootBusy ? new Set([root.id]) : new Set()
+    })
+    const since = showAllAgents ? 0 : rootTurns.get(root.id)?.latestTurnStart || 0
+    rows = keepLatestTurnRows({ rows, rootId: root.id, since })
     if (rows.length > maxNodes) {
-      const rootRow = rows.find((row) => row.id === root.id)
-      rows = [rootRow, ...rows.filter((row) => row.id !== root.id)]
+      const keptRoot = rows.find((row) => row.id === root.id)
+      rows = [keptRoot, ...rows.filter((row) => row.id !== root.id)]
         .filter(Boolean)
         .slice(0, maxNodes)
     }

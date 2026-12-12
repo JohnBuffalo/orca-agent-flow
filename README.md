@@ -21,6 +21,16 @@
 - 默认只列出 **Orca 当前打开的 agent 会话**；关闭的 Claude / OpenCode / Pi 会话会从列表移除。
   可以在设置里关闭 **Show only open sessions** 查看全部历史会话。
 
+## 只显示本轮 agent
+
+默认情况下，每棵树只显示 **根会话 + 最近一轮对话触发的 subagent**：
+
+- 当你发送新的用户消息后，上一轮的 subagent 会自动从图上消失，只保留本轮启动的 agent。
+- “触发”按 subagent 会话 / transcript 的创建时间与最近一条用户消息的时间比较；没有创建时间的记录会保守保留。
+- 根会话始终显示；本轮尚未完成的 subagent 会继续以“执行中”或“等待”状态刷新。
+- Orchestration 是 Run / Task 视图，不受这个筛选影响。
+- 需要回看整个会话的历史 agent 时，在设置里打开 **Show all agents in the session**。
+
 ## 布局
 
 - 每个节点固定大小（约 148×60），不再使用“缩进 + 纵向列表”。
@@ -220,6 +230,7 @@ test/                    node --test 单元测试
 - Orca orchestration 的 token 依赖 `assignee_orca_session_id` 能关联到一个当前打开的 agent 会话；未关联时显示 `tokens —`。
 - 当前聚焦的 terminal 依赖 Orca CLI 的 `terminal list --include-visual-layouts`；CLI 不可用时退化为不自动跟随。
 - Claude Code 没有逐条消息的执行时长字段，只能用“用户回合首尾”估算；OpenCode 和 Pi 使用各自记录的消息时长。
+- “仅本轮”按最近一条用户消息的时间与 subagent 创建时间比较；transcript 缺少可靠创建时间时会保守地保留该 agent。
 - Orchestration 的 task 若没有关联到当前打开的 agent 会话，就没有可用的执行时长，卡片不显示时间。
 - 只读，不读取消息正文（只读标题和 usage）；但插件本身是 `trusted-worker`，安装时按 Full access 审批。
 - 远程 workspace 目前只显示错误提示，不读取远端文件。
