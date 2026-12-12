@@ -9,7 +9,8 @@
         soon: null,
         busy: false,
         lastError: "",
-        resizeTimer: null
+        resizeTimer: null,
+        scopeBusy: false
       };
 
       function sourceShort(source) {
@@ -132,6 +133,56 @@
         return result;
       }
 
+      async function requestSetScope(showAll) {
+        const plugin = window.orca && window.orca.plugin;
+        if (!plugin || typeof plugin.request !== "function") {
+          throw new Error("请在 Orca 桌面应用中打开此面板。");
+        }
+        const result = await plugin.request(
+          "flow.setShowAllAgents",
+          { value: Boolean(showAll) },
+          { timeoutMs: 10000 }
+        );
+        if (result && typeof result === "object" && result.output && !Object.prototype.hasOwnProperty.call(result, "ok")) {
+          return result.output;
+        }
+        return result;
+      }
+
+      function renderScope(showAll, disabled) {
+        const latest = $("scopeLatest");
+        const all = $("scopeAll");
+        $("scopeToggle").hidden = Boolean(disabled);
+        latest.classList.toggle("active", !showAll);
+        all.classList.toggle("active", Boolean(showAll));
+        latest.setAttribute("aria-pressed", String(!showAll));
+        all.setAttribute("aria-pressed", String(Boolean(showAll)));
+      }
+
+      async function setScope(showAll) {
+        if (state.scopeBusy) return;
+        const current = Boolean(state.data && state.data.showAllAgents);
+        if (current === Boolean(showAll)) return;
+        state.scopeBusy = true;
+        $("scopeLatest").disabled = true;
+        $("scopeAll").disabled = true;
+        try {
+          const result = await requestSetScope(showAll);
+          if (result && result.ok === false) {
+            throw new Error(result.error && result.error.message ? result.error.message : "无法保存设置。");
+          }
+          if (state.data) state.data.showAllAgents = Boolean(showAll);
+          renderScope(Boolean(showAll));
+          await refresh();
+        } catch (error) {
+          showBanner(error && error.message ? error.message : String(error));
+        } finally {
+          state.scopeBusy = false;
+          $("scopeLatest").disabled = false;
+          $("scopeAll").disabled = false;
+        }
+      }
+
       function schedule() {
         clearTimeout(state.timer);
         state.timer = null;
@@ -197,6 +248,7 @@
       function render() {
         const data = state.data;
         if (!data) return;
+        renderScope(data.showAllAgents === true, data.source === "orchestration");
 
         const workspace = data.workspace || {};
         const name = workspace.displayName || workspace.name || "当前 workspace";
@@ -450,6 +502,8 @@
 
       function bind() {
         $("refresh").addEventListener("click", () => refresh());
+        $("scopeLatest").addEventListener("click", () => setScope(false));
+        $("scopeAll").addEventListener("click", () => setScope(true));
         $("rootSelect").addEventListener("change", (event) => {
           state.rootKey = event.target.value || null;
           refresh();

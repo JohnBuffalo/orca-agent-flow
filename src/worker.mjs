@@ -545,6 +545,32 @@ function createRuntime(orca) {
     }
   })
 
+  orca.panels.handle('flow.setShowAllAgents', async (input) => {
+    const value = input?.value
+    if (typeof value !== 'boolean') {
+      return {
+        ok: false,
+        error: { code: 'invalid_argument', message: 'value 必须是 boolean。' }
+      }
+    }
+    if (!has('settings.set')) {
+      return {
+        ok: false,
+        error: {
+          code: 'unsupported',
+          message: '当前 Orca 版本不支持从面板写入插件设置。'
+        }
+      }
+    }
+    try {
+      await orca.host.call('settings.set', { key: 'showAllAgents', value })
+      notifyPanels()
+      return { ok: true, key: 'showAllAgents', value }
+    } catch (error) {
+      return { ok: false, error: errorInfo(error, 'setting_failed') }
+    }
+  })
+
   log(
     `ready; OpenCode: ${defaultDbPath()} | Claude: ${defaultClaudeDir()} | Pi: ${defaultPiDir()}`
   )

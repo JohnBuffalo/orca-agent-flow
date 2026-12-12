@@ -74,10 +74,13 @@ function fakeOrca(settings, agents = []) {
     log() {},
     host: {
       has: () => true,
-      async call(method) {
+      async call(method, params) {
         switch (method) {
           case 'settings.get':
             return { settings }
+          case 'settings.set':
+            settings[params?.key] = params?.value
+            return { ok: true }
           case 'workspace.readContext':
             return { workspaceId: 'ws', displayName: 'Demo' }
           case 'workspace.list':
@@ -141,6 +144,38 @@ test('worker hides sessions that are no longer open in Orca', async () => {
     const pi = merged.sources.find((source) => source.id === 'pi')
     assert.equal(pi.rootCount, 0)
     assert.equal(pi.hiddenCount, 1)
+  } finally {
+    await deactivate()
+    fs.rmSync(fixture.home, { recursive: true, force: true })
+  }
+})
+
+test('worker writes showAllAgents from the panel scope toggle', async () => {
+  const fixture = makeWorkspaceFixture()
+  try {
+    const settings = {
+      workspacePath: fixture.workspacePath,
+      opencodeDb: path.join(fixture.home, 'missing.db'),
+      claudeDir: fixture.claudeDir,
+      piDir: fixture.piDir,
+      showOpenCode: false,
+      showClaude: true,
+      showPi: false,
+      showOrchestration: false,
+      onlyOpenSessions: true,
+      showAllAgents: false,
+      refreshSeconds: 2
+    }
+    const { orca, handlers } = fakeOrca(settings, [])
+    await activate(orca)
+
+    const saved = await handlers['flow.setShowAllAgents']({ value: true })
+    assert.deepEqual(saved, { ok: true, key: 'showAllAgents', value: true })
+    assert.equal(settings.showAllAgents, true)
+
+    const invalid = await handlers['flow.setShowAllAgents']({ value: 'yes' })
+    assert.equal(invalid.ok, false)
+    assert.equal(invalid.error.code, 'invalid_argument')
   } finally {
     await deactivate()
     fs.rmSync(fixture.home, { recursive: true, force: true })

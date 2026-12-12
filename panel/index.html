@@ -13,6 +13,10 @@
         <div class="workspace" id="workspace">正在读取 workspace…</div>
       </div>
       <div class="actions">
+        <div class="scope-toggle" id="scopeToggle" role="group" aria-label="Agent scope">
+          <button class="scope-button active" id="scopeLatest" type="button" title="只显示最近一轮对话触发的 agent">本轮</button>
+          <button class="scope-button" id="scopeAll" type="button" title="显示会话内全部历史 agent">全部</button>
+        </div>
         <select class="root-select" id="rootSelect" title="选择会话" hidden></select>
         <button class="icon-button" id="refresh" type="button" title="刷新">↻</button>
       </div>

@@ -94,6 +94,42 @@
         outline: none;
       }
 
+      .scope-toggle {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px;
+        border: 1px solid var(--flow-line);
+        border-radius: 8px;
+        background: var(--flow-card);
+        flex: 0 0 auto;
+      }
+
+      .scope-button {
+        padding: 3px 6px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--flow-muted);
+        cursor: pointer;
+        font-size: 10px;
+        font-weight: 600;
+        line-height: 1.2;
+      }
+
+      .scope-button:hover {
+        color: var(--flow-fg);
+      }
+
+      .scope-button.active {
+        background: var(--flow-card-strong);
+        color: var(--flow-fg);
+      }
+
+      .scope-button:disabled {
+        cursor: wait;
+        opacity: 0.6;
+      }
+
       .icon-button {
         display: inline-flex;
         width: 30px;

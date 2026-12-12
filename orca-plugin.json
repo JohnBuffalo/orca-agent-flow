@@ -4,7 +4,7 @@
   "execution": "trusted-worker",
   "id": "agent-flow",
   "name": "Agent Flow",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "在右侧边栏绘制当前 workspace 的 agent 会话树：支持 OpenCode、Claude Code、Pi 和 Orca orchestration dispatch，显示任务名、状态、token 和调用曲线。只读。",
   "author": {
     "name": "AIWorkshop"
@@ -80,7 +80,7 @@
       {
         "key": "showAllAgents",
         "title": "Show all agents in the session",
-        "description": "默认只显示每个会话最近一轮对话触发的 agent（根会话 + 本轮启动的 subagent）。打开后显示会话中的全部历史 agent。Orchestration 不受此选项影响。",
+        "description": "默认只显示每个会话最近一轮对话触发的 agent（根会话 + 本轮启动的 subagent）。打开后显示会话中的全部历史 agent。也可以在 Agent Flow 面板顶部用「本轮 / 全部」切换。Orchestration 不受此选项影响。",
         "type": "boolean",
         "default": false
       },

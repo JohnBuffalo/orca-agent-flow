@@ -29,6 +29,7 @@
 - “触发”按 subagent 会话 / transcript 的创建时间与最近一条用户消息的时间比较；没有创建时间的记录会保守保留。
 - 根会话始终显示；本轮尚未完成的 subagent 会继续以“执行中”或“等待”状态刷新。
 - Orchestration 是 Run / Task 视图，不受这个筛选影响。
+- 也可以直接点面板顶部的 **本轮 / 全部** 切换；它会同步写入同一个设置。
 - 需要回看整个会话的历史 agent 时，在设置里打开 **Show all agents in the session**。
 
 ## 布局
