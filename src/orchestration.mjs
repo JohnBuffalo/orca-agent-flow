@@ -314,7 +314,8 @@ const SOURCE_BY_AGENT = {
   opencode: 'opencode',
   opencode2: 'opencode',
   claude: 'claude',
-  pi: 'pi'
+  pi: 'pi',
+  kiro: 'kiro'
 }
 
 function linkSession({ agent, task, sessionRoots }) {

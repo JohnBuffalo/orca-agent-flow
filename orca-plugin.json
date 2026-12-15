@@ -5,7 +5,7 @@
   "id": "agent-flow",
   "name": "Agent Flow",
   "version": "0.3.2",
-  "description": "在右侧边栏绘制当前 workspace 的 agent 会话树：支持 OpenCode、Claude Code、Pi 和 Orca orchestration dispatch，显示任务名、状态、token 和调用曲线。只读。",
+  "description": "在右侧边栏绘制当前 workspace 的 agent 会话树：支持 OpenCode、Claude Code、Pi、Kiro 和 Orca orchestration dispatch，显示任务名、状态、token/credits 和调用曲线。只读。",
   "author": {
     "name": "AIWorkshop"
   },
@@ -64,6 +64,13 @@
         "default": true
       },
       {
+        "key": "showKiro",
+        "title": "Show Kiro sessions",
+        "description": "在会话列表中显示本机 Kiro 会话及其 subagent 子会话。",
+        "type": "boolean",
+        "default": true
+      },
+      {
         "key": "showOrchestration",
         "title": "Show orchestration dispatches",
         "description": "在会话列表中显示 Orca orchestration Run 的 Task / worker dispatch 调用树。",
@@ -73,7 +80,7 @@
       {
         "key": "onlyOpenSessions",
         "title": "Show only open sessions",
-        "description": "只列出 Orca 当前打开的 agent 会话；关闭的 Claude / OpenCode / Pi 会话会从列表中移除。关闭后可以查看全部历史会话。",
+        "description": "只列出 Orca 当前打开的 agent 会话；关闭的 Claude / OpenCode / Pi / Kiro 会话会从列表中移除。关闭后可以查看全部历史会话。",
         "type": "boolean",
         "default": true
       },
@@ -107,6 +114,14 @@
         "type": "string",
         "default": "",
         "placeholder": "~/.pi/agent"
+      },
+      {
+        "key": "kiroDir",
+        "title": "Kiro directory",
+        "description": "留空自动查找 ~/.kiro（或 KIRO_HOME）。可以填写绝对路径或 ~ 开头的路径。",
+        "type": "string",
+        "default": "",
+        "placeholder": "~/.kiro"
       },
       {
         "key": "orchestrationDb",

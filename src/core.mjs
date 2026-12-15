@@ -1,7 +1,7 @@
 // Pure data shaping for Agent Flow. No Node built-ins: safe to import from tests.
 
 const SUBAGENT_SUFFIX = /\s*\(@[^)]*\bsubagent\)\s*$/i
-const AGENT_PREFIX = /^(?:oc|claude|codex|opencode2?|gemini|cursor|aider|grok|qwen|kimi|droid|amp)\s*\|\s*/i
+const AGENT_PREFIX = /^(?:oc|claude|codex|opencode2?|gemini|cursor|aider|grok|qwen|kimi|kiro|droid|amp)\s*\|\s*/i
 
 export function toNumber(value) {
   const n = Number(value)
@@ -328,6 +328,7 @@ export function buildGraph({
       outcome: String(row.idle_outcome ?? ''),
       tokens,
       cost: toNumber(row.cost),
+      credits: toNumber(row.credits),
       startedAt: toNumber(row.time_created),
       updatedAt: toNumber(row.time_updated),
       busyAt: toNumber(row.time_busy),

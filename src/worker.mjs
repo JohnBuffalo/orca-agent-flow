@@ -1,6 +1,7 @@
 import { defaultClaudeDir, discoverClaude, loadClaude, summarizeClaudeRoot } from './claude.mjs'
 import { matchOrcaAgent, normalizePath } from './core.mjs'
 import { readActiveTerminal } from './focus.mjs'
+import { defaultKiroDir, discoverKiro, loadKiro, summarizeKiroRoot } from './kiro.mjs'
 import {
   defaultDbPath,
   discoverOpenCode,
@@ -72,11 +73,13 @@ function createRuntime(orca) {
       opencodeDb: typeof raw.opencodeDb === 'string' ? raw.opencodeDb.trim() : '',
       claudeDir: typeof raw.claudeDir === 'string' ? raw.claudeDir.trim() : '',
       piDir: typeof raw.piDir === 'string' ? raw.piDir.trim() : '',
+      kiroDir: typeof raw.kiroDir === 'string' ? raw.kiroDir.trim() : '',
       orchestrationDb:
         typeof raw.orchestrationDb === 'string' ? raw.orchestrationDb.trim() : '',
       showOpenCode: boolSetting(raw.showOpenCode, true),
       showClaude: boolSetting(raw.showClaude, true),
       showPi: boolSetting(raw.showPi, true),
+      showKiro: boolSetting(raw.showKiro, true),
       showOrchestration: boolSetting(raw.showOrchestration, true),
       onlyOpenSessions: boolSetting(raw.onlyOpenSessions, true),
       showAllAgents: boolSetting(raw.showAllAgents, false),
@@ -150,7 +153,8 @@ function createRuntime(orca) {
     opencode: 'opencode',
     opencode2: 'opencode',
     claude: 'claude',
-    pi: 'pi'
+    pi: 'pi',
+    kiro: 'kiro'
   }
 
   function sourceForAgent(agent) {
@@ -219,6 +223,7 @@ function createRuntime(orca) {
     const dbPath = settings.opencodeDb ? expandHome(settings.opencodeDb) : defaultDbPath()
     const claudeDir = settings.claudeDir ? expandHome(settings.claudeDir) : defaultClaudeDir()
     const piDir = settings.piDir ? expandHome(settings.piDir) : defaultPiDir()
+    const kiroDir = settings.kiroDir ? expandHome(settings.kiroDir) : defaultKiroDir()
     const orchestrationDb = settings.orchestrationDb
       ? expandHome(settings.orchestrationDb)
       : defaultOrchestrationDb()
@@ -253,6 +258,16 @@ function createRuntime(orca) {
         path: piDir,
         discover: () => discoverPi({ ...base, piDir }),
         load: (root) => loadPi({ ...base, piDir, root })
+      })
+    }
+    if (settings.showKiro) {
+      sources.push({
+        id: 'kiro',
+        label: 'Kiro',
+        short: 'Kiro',
+        path: kiroDir,
+        discover: () => discoverKiro({ ...base, kiroDir }),
+        load: (root) => loadKiro({ ...base, kiroDir, root })
       })
     }
     if (settings.showOrchestration) {
@@ -385,6 +400,8 @@ function createRuntime(orca) {
             summary = summarizeClaudeRoot(root)
           } else if (root?.source === 'pi') {
             summary = summarizePiRoot(root)
+          } else if (root?.source === 'kiro') {
+            summary = summarizeKiroRoot(root)
           }
         } catch {
           summary = null
@@ -399,6 +416,7 @@ function createRuntime(orca) {
         dbPath: paths.opencode ?? null,
         claudeDir: paths.claude ?? null,
         piDir: paths.pi ?? null,
+        kiroDir: paths.kiro ?? null,
         orchestrationDb: paths.orchestration ?? null,
         sources: summaries,
         roots: roots.map((root) => ({
@@ -465,6 +483,7 @@ function createRuntime(orca) {
         dbPath: null,
         claudeDir: null,
         piDir: null,
+        kiroDir: null,
         orchestrationDb: null,
         sources: [],
         roots: [],
@@ -525,6 +544,7 @@ function createRuntime(orca) {
         dbPath: null,
         claudeDir: null,
         piDir: null,
+        kiroDir: null,
         orchestrationDb: null,
         sources: [],
         roots: [],
@@ -572,7 +592,7 @@ function createRuntime(orca) {
   })
 
   log(
-    `ready; OpenCode: ${defaultDbPath()} | Claude: ${defaultClaudeDir()} | Pi: ${defaultPiDir()}`
+    `ready; OpenCode: ${defaultDbPath()} | Claude: ${defaultClaudeDir()} | Pi: ${defaultPiDir()} | Kiro: ${defaultKiroDir()}`
   )
 
   return {

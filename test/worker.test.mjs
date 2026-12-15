@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -65,7 +66,90 @@ function makeWorkspaceFixture() {
     { type: 'message', id: 'a', parentId: 'u', timestamp: '2026-01-01T00:00:02.000Z', message: { role: 'assistant', content: [{ type: 'text', text: 'pi done' }], provider: 'deepseek', model: 'deepseek-flash', usage: { input: 7, output: 3, cost: { total: 0.001 } }, stopReason: 'stop', timestamp: 2 } }
   ])
 
-  return { home, workspacePath, claudeDir, piDir, claudeSession, claudeAgent, piRoot }
+  const kiroDir = path.join(home, '.kiro')
+  const kiroRoot = 'sess_kiro_root'
+  const kiroChild = 'sess_kiro_child'
+  const kiroBucket = path.join(
+    kiroDir,
+    'sessions',
+    crypto
+      .createHash('sha256')
+      .update(workspacePath.replace(/\\/g, '/').toLowerCase())
+      .digest('hex')
+      .slice(0, 16)
+  )
+  const kiroRootDir = path.join(kiroBucket, kiroRoot)
+  fs.mkdirSync(kiroRootDir, { recursive: true })
+  fs.writeFileSync(
+    path.join(kiroRootDir, 'session.json'),
+    JSON.stringify({
+      id: kiroRoot,
+      title: 'Kiro session',
+      workspacePaths: [workspacePath],
+      rootPaths: [workspacePath],
+      createdAt: '2026-01-01T00:00:00.000Z',
+      lastModifiedAt: '2026-01-01T00:00:10.000Z',
+      modelId: 'auto',
+      status: 'idle'
+    })
+  )
+  writeJsonl(path.join(kiroRootDir, 'messages.jsonl'), [
+    { id: 'ku1', timestamp: '2026-01-01T00:00:01.000Z', payload: { type: 'user', content: 'Kiro task' } },
+    { id: 'ka1', timestamp: '2026-01-01T00:00:03.000Z', payload: { type: 'assistant', content: 'kiro done', operationType: 'Say' } },
+    { id: 'kt1', timestamp: '2026-01-01T00:00:04.000Z', payload: { type: 'turn_end', stopReason: 'end_turn', executionId: 'e1', turnId: 'e1' } },
+    {
+      id: 'kj1',
+      timestamp: '2026-01-01T00:00:04.500Z',
+      payload: {
+        type: 'session_metadata',
+        key: 'job',
+        executionId: '',
+        value: {
+          event: 'started',
+          jobId: kiroChild,
+          details: { kind: 'subagent', agentName: 'explore' },
+          description: 'explore: 查找资料'
+        }
+      }
+    }
+  ])
+  const kiroChildDir = path.join(kiroBucket, kiroChild)
+  fs.mkdirSync(kiroChildDir, { recursive: true })
+  fs.writeFileSync(
+    path.join(kiroChildDir, 'session.json'),
+    JSON.stringify({
+      id: kiroChild,
+      title: 'Subagent · explore',
+      workspacePaths: [workspacePath],
+      rootPaths: [workspacePath],
+      createdAt: '2026-01-01T00:00:05.000Z',
+      lastModifiedAt: '2026-01-01T00:00:09.000Z',
+      parentSessionId: kiroRoot,
+      rootConversationId: kiroRoot,
+      createdReason: 'subagent',
+      modelId: 'auto',
+      status: 'idle',
+      _meta: { kiro: { serverSession: { role: 'subagent', ownerSessionId: kiroRoot, agentId: 'explore' } } }
+    })
+  )
+  writeJsonl(path.join(kiroChildDir, 'messages.jsonl'), [
+    { id: 'kcu', timestamp: '2026-01-01T00:00:05.500Z', payload: { type: 'user', content: '查找资料' } },
+    { id: 'kca', timestamp: '2026-01-01T00:00:09.000Z', payload: { type: 'assistant', content: '资料', operationType: 'Say' } },
+    { id: 'kct', timestamp: '2026-01-01T00:00:09.500Z', payload: { type: 'turn_end', stopReason: 'end_turn', executionId: 'e2', turnId: 'e2' } }
+  ])
+
+  return {
+    home,
+    workspacePath,
+    claudeDir,
+    piDir,
+    kiroDir,
+    claudeSession,
+    claudeAgent,
+    piRoot,
+    kiroRoot,
+    kiroChild
+  }
 }
 
 function fakeOrca(settings, agents = []) {
@@ -118,9 +202,11 @@ test('worker hides sessions that are no longer open in Orca', async () => {
         opencodeDb: path.join(fixture.home, 'missing.db'),
         claudeDir: fixture.claudeDir,
         piDir: fixture.piDir,
+        kiroDir: fixture.kiroDir,
         showOpenCode: true,
         showClaude: true,
         showPi: true,
+        showKiro: true,
         showOrchestration: false,
         onlyOpenSessions: true,
         refreshSeconds: 2
@@ -144,6 +230,9 @@ test('worker hides sessions that are no longer open in Orca', async () => {
     const pi = merged.sources.find((source) => source.id === 'pi')
     assert.equal(pi.rootCount, 0)
     assert.equal(pi.hiddenCount, 1)
+    const kiro = merged.sources.find((source) => source.id === 'kiro')
+    assert.equal(kiro.rootCount, 0)
+    assert.equal(kiro.hiddenCount, 1)
   } finally {
     await deactivate()
     fs.rmSync(fixture.home, { recursive: true, force: true })
@@ -158,9 +247,11 @@ test('worker writes showAllAgents from the panel scope toggle', async () => {
       opencodeDb: path.join(fixture.home, 'missing.db'),
       claudeDir: fixture.claudeDir,
       piDir: fixture.piDir,
+      kiroDir: fixture.kiroDir,
       showOpenCode: false,
       showClaude: true,
       showPi: false,
+      showKiro: false,
       showOrchestration: false,
       onlyOpenSessions: true,
       showAllAgents: false,
@@ -191,9 +282,11 @@ test('worker merges sources and loads a Claude root by key', async () => {
         opencodeDb: path.join(fixture.home, 'missing.db'),
         claudeDir: fixture.claudeDir,
         piDir: fixture.piDir,
+        kiroDir: fixture.kiroDir,
         showOpenCode: true,
         showClaude: true,
         showPi: true,
+        showKiro: true,
         showOrchestration: false,
         onlyOpenSessions: true,
         refreshSeconds: 2
@@ -212,6 +305,13 @@ test('worker merges sources and loads a Claude root by key', async () => {
           agent: 'pi',
           state: 'done',
           sessionId: fixture.piRoot
+        },
+        {
+          terminalId: 'term-kiro',
+          title: 'kiro',
+          agent: 'kiro',
+          state: 'done',
+          sessionId: fixture.kiroRoot
         }
       ]
     )
@@ -222,12 +322,12 @@ test('worker merges sources and loads a Claude root by key', async () => {
     const merged = await snapshot({})
     delete process.env.AGENT_FLOW_ACTIVE_TERMINAL
     assert.equal(merged.ok, true)
-    assert.equal(merged.roots.length, 2)
+    assert.equal(merged.roots.length, 3)
     assert.equal(merged.activeRootKey, `claude:${fixture.claudeSession}`)
     assert.equal(merged.selectedRootKey, merged.activeRootKey)
     assert.deepEqual(
       merged.sources.map((source) => [source.id, source.rootCount]),
-      [['opencode', 0], ['claude', 1], ['pi', 1]]
+      [['opencode', 0], ['claude', 1], ['pi', 1], ['kiro', 1]]
     )
 
     const claudeRoot = merged.roots.find((root) => root.source === 'claude')
@@ -241,6 +341,13 @@ test('worker merges sources and loads a Claude root by key', async () => {
     assert.equal(pi.source, 'pi')
     assert.equal(pi.graph.nodes.length, 1)
     assert.equal(pi.graph.nodes[0].id, fixture.piRoot)
+
+    const kiroRoot = merged.roots.find((root) => root.source === 'kiro')
+    const kiro = await snapshot({ rootKey: kiroRoot.key })
+    assert.equal(kiro.source, 'kiro')
+    assert.equal(kiro.kiroDir, fixture.kiroDir)
+    assert.equal(kiro.graph.nodes.length, 2)
+    assert.equal(kiro.graph.edges[0].to, fixture.kiroChild)
   } finally {
     await deactivate()
     fs.rmSync(fixture.home, { recursive: true, force: true })

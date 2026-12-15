@@ -18,6 +18,7 @@
           case "opencode": return "OC";
           case "claude": return "CC";
           case "pi": return "Pi";
+          case "kiro": return "Kiro";
           case "orchestration": return "ORC";
           default: return "";
         }
@@ -289,10 +290,10 @@
             : "";
           showEmpty(
             "没有可显示的 agent",
-            `${where}${detected}\n\n请先在这个 workspace 里启动 OpenCode、Claude Code 或 Pi 会话。`
+            `${where}${detected}\n\n请先在这个 workspace 里启动 OpenCode、Claude Code、Pi 或 Kiro 会话。`
           );
           $("stats").hidden = true;
-          $("source").textContent = "OpenCode · Claude Code · Pi · read-only";
+          $("source").textContent = "OpenCode · Claude Code · Pi · Kiro · read-only";
           $("updated").textContent = "";
           return;
         }
@@ -481,7 +482,8 @@
               ? `total execution: ${formatDurationLong(node.totalExecutionMs)} · ${node.turnCount || 0} turns`
               : "",
             breakdown,
-            node.cost ? `cost: $${Number(node.cost).toFixed(4)}` : ""
+            node.cost ? `cost: $${Number(node.cost).toFixed(4)}` : "",
+            node.credits ? `credits: ${Number(node.credits).toFixed(2)}` : ""
           ].filter(Boolean).join("\n");
           card.title = tooltip;
           card.innerHTML = `

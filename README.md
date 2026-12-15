@@ -2,11 +2,12 @@
 
 在 Orca 右侧边栏显示当前 workspace 的 **agent 会话树**：每个 agent/subagent 一张圆角卡片，显示任务名、执行状态、token 消耗，并用曲线连接父子调用关系。
 
-支持四种本机数据源：
+支持五种本机数据源：
 
 - **OpenCode**（`session_v2` / `session`）
 - **Claude Code**（`~/.claude/projects/**/*.jsonl` 及 `subagents/*.meta.json`）
 - **Pi**（`~/.pi/agent/sessions/**/*.jsonl` 及 `~/.pi/agent/subagents/`）
+- **Kiro**（`~/.kiro/sessions/<workspace-hash>/<session-id>/session.json` 及 `messages.jsonl`）
 - **Orca orchestration**（`orchestration.db` 中的 Run / Task / Dispatch / worker）
 
 ![Agent Flow 面板（示例数据）](docs/preview.png)
@@ -16,9 +17,9 @@
 ## 跟随当前会话
 
 - 面板会读取 Orca 当前聚焦的 terminal tab，并自动切换到该 agent 的会话。
-- 在 Claude / OpenCode / Pi 的 terminal 之间切换后，Agent Flow 顶部选中的会话会跟着变。
+- 在 Claude / OpenCode / Pi / Kiro 的 terminal 之间切换后，Agent Flow 顶部选中的会话会跟着变。
 - 手动从下拉框选择其他会话时，会保持手动选择，直到下一次切换 Orca terminal。
-- 默认只列出 **Orca 当前打开的 agent 会话**；关闭的 Claude / OpenCode / Pi 会话会从列表移除。
+- 默认只列出 **Orca 当前打开的 agent 会话**；关闭的 Claude / OpenCode / Pi / Kiro 会话会从列表移除。
   可以在设置里关闭 **Show only open sessions** 查看全部历史会话。
 
 ## 只显示本轮 agent
@@ -45,6 +46,7 @@
 > - **OpenCode**：用户消息发出 → 该轮最后一条 assistant message 完成（运行中则到当前）
 > - **Pi**：用户消息 → 该轮最后一条 assistant / toolResult
 > - **Claude Code**：用户消息 → 该轮最后一条 assistant / tool result
+> - **Kiro**：真实用户消息 → 该轮最后一条 assistant / tool result（包含后台 job 结束后的自动唤醒 turn；通知和 synthetic user 消息不算新的一轮）
 > - **Orchestration**：关联到打开的 agent 会话后取该会话的最近一轮；未关联时不显示时间
 
 ![Orchestration dispatch 树（合成示例数据）](docs/preview-orchestration.png)
@@ -56,16 +58,17 @@
 | 当前 workspace | Orca `workspace.readContext` / `workspace.list` |
 | 顶层 agent 状态 | Orca `agents.list` / `agent.status.changed` |
 | 当前聚焦的 agent | `orca terminal list --include-visual-layouts` 的 `activeTabId` / active leaf |
-| 会话列表 | 四种数据源各自发现，合并到顶部下拉框：[OC] / [CC] / [Pi] / [ORC] |
+| 会话列表 | 五种数据源各自发现，合并到顶部下拉框：[OC] / [CC] / [Pi] / [Kiro] / [ORC] |
 | 打开/关闭过滤 | `agents.list` 的 `sessionId` 与会话根 id 精确匹配；关闭的 terminal 不在列表中 |
 | 父子关系（OpenCode） | `session_v2.parent_id`；task 工具的 `state.metadata.sessionId` |
 | 父子关系（Claude Code） | `<session>/subagents/agent-*.meta.json` 的 `toolUseId` → 主 transcript 的 `Task` tool_use |
 | 父子关系（Pi） | 子会话里的 `customType: "subagent-owner"` → `parentSessionId` |
+| 父子关系（Kiro） | 子会话 `session.json` 的 `parentSessionId` / `_meta.kiro.serverSession.ownerSessionId`（`createdReason: "subagent"`）；fork/tangent 会话仍算独立根会话 |
 | 父子关系（Orchestration） | `dispatch_contexts.creator_dispatch_id`；没有 creator 时回退到 `tasks.parent_id` |
-| 任务名 | OpenCode `title` / task `state.title`；Claude `ai-title` / meta.description；Pi `session_info.name` / 首条用户消息；Orchestration `display_name` / `task_title` / spec |
-| 状态 | Orca agent state；OpenCode task status + time_busy/time_idle；Claude meta.finished + stop_reason；Pi stopReason；Orchestration task status + worker state + decision gate |
-| token | 各来源 transcript 的 usage；Orchestration 按 `assignee_orca_session_id` 关联到打开的 agent 会话后取该会话 token |
-| 费用 | OpenCode `session_v2.cost`；Pi `usage.cost.total`；Claude / Orchestration 没有可读费用时显示 0 或未知 |
+| 任务名 | OpenCode `title` / task `state.title`；Claude `ai-title` / meta.description；Pi `session_info.name` / 首条用户消息；Kiro `session.json` 的 `title` / subagent job 的 `description`；Orchestration `display_name` / `task_title` / spec |
+| 状态 | Orca agent state；OpenCode task status + time_busy/time_idle；Claude meta.finished + stop_reason；Pi stopReason；Kiro `session.json.status` + 未决 `pending_interaction` + `turn_end.stopReason`；Orchestration task status + worker state + decision gate |
+| token | 各来源 transcript 的 usage；Kiro 的 `messages.jsonl` 不记录 token，卡片显示 `—`；Orchestration 按 `assignee_orca_session_id` 关联到打开的 agent 会话后取该会话 token |
+| 费用 | OpenCode `session_v2.cost`；Pi `usage.cost.total`；Claude / Orchestration 没有可读费用时显示 0 或未知；Kiro 记录的是 credits（来自 `creditSplit` / `usage_summary`），悬停 tooltip 显示 `credits: …` |
 
 默认路径：
 
@@ -73,6 +76,7 @@
 ~/.local/share/opencode/opencode.db
 ~/.claude
 ~/.pi/agent
+~/.kiro
 <Orca data dir>/orca/orchestration.db
 ```
 
@@ -94,7 +98,7 @@ orca plugin dev load .
 orca plugin dev load . --approve <fingerprint>
 ```
 
-然后在 Orca 右侧边栏打开 **Agent Flow**。顶部下拉框可以切换 OpenCode / Claude Code / Pi / Orca orchestration 的会话；切换 Orca terminal 时面板会自动跟随。
+然后在 Orca 右侧边栏打开 **Agent Flow**。顶部下拉框可以切换 OpenCode / Claude Code / Pi / Kiro / Orca orchestration 的会话；切换 Orca terminal 时面板会自动跟随。
 
 热重载与日志：
 
@@ -207,6 +211,7 @@ src/focus.mjs            读取当前聚焦的 terminal tab
 src/opencode.mjs         只读 OpenCode SQLite 适配器
 src/claude.mjs           只读 Claude Code JSONL 适配器
 src/pi.mjs               只读 Pi JSONL 适配器
+src/kiro.mjs             只读 Kiro 会话目录适配器
 src/orchestration.mjs    只读 Orca orchestration Run / Task / Dispatch 适配器
 panel/index.html         面板入口
 panel/styles.css         面板样式
@@ -221,13 +226,16 @@ test/                    node --test 单元测试
 - OpenCode 子 agent：task `state.status`（`running` → 执行中，`completed` → 完成，`error` → 失败）；缺失时用 `time_busy / time_idle / idle_outcome` 推断。
 - Claude Code 子 agent：`meta.finished: true` → 完成；父会话仍在运行 → 执行中；父会话已结束但子 agent 未完成 → 已中断。
 - Pi 子 agent：最后一条 assistant 的 `stopReason`（`stop` → 完成，`error` → 失败，`aborted` → 已中断，`toolUse` → 执行中）。
+- Kiro 子 agent：`session.json.status`（`in_progress` → 执行中，`waiting_on_user` 或未决 `pending_interaction` → 等待，`completed` / `idle` → 完成，`failed` → 失败）；`turn_end.stopReason` 为取消类时显示已中断，父会话 job 结束状态和 `sub_agent_complete` 用作补充。
 - 没有任何状态线索时显示“未知”。
 
 ## 已知限制
 
-- OpenCode 的 SQLite 表结构、Claude Code / Pi 的 JSONL、Orca `orchestration.db` 都不是公开契约，升级后可能需要更新适配器。
+- OpenCode 的 SQLite 表结构、Claude Code / Pi 的 JSONL、Kiro 的 `session.json` + `messages.jsonl`、Orca `orchestration.db` 都不是公开契约，升级后可能需要更新适配器。
 - Pi 的 subagent 需要安装 `pi-subagent-sessions` 扩展；没有扩展时只显示顶层 Pi 会话。
 - Claude Code 的嵌套 subagent 通过 `toolUseId` 还原；如果旧版本 meta 缺少该字段，子 agent 会挂到根会话下。
+- Kiro 的 `messages.jsonl` 只记录 credits 和耗时，不暴露 token usage，因此 Kiro 会话的 token 显示 `—`；悬停 tooltip 会显示 credits。Kiro 子 agent 通过 `session.json` 的 `parentSessionId` / `createdReason: "subagent"` 还原，fork/tangent 会话不会挂成子 agent。
+- Kiro 的打开会话匹配依赖 Orca 的 Kiro hooks 提供的 `sessionId`；没有 hook 记录时可以用设置里的 **Show only open sessions** 关闭过滤来查看历史会话。
 - Orca orchestration 的 token 依赖 `assignee_orca_session_id` 能关联到一个当前打开的 agent 会话；未关联时显示 `tokens —`。
 - 当前聚焦的 terminal 依赖 Orca CLI 的 `terminal list --include-visual-layouts`；CLI 不可用时退化为不自动跟随。
 - Claude Code 没有逐条消息的执行时长字段，只能用“用户回合首尾”估算；OpenCode 和 Pi 使用各自记录的消息时长。
